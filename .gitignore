@@ -6,4 +6,5 @@ checkpoint/
 *.pth
 *.pt
 embeddings/
+artifacts/models/
 __pycache__/
