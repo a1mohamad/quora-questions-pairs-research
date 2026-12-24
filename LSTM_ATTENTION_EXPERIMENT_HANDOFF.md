@@ -1,9 +1,9 @@
 # QQP — LSTM attention research handoff
 
-**Updated:** 2026-12-24 · **Phase:** architecture screening · **Progress:** 19 of 22 runs complete (three remain).  
-**Next:** 9D (PAD-only four-query global SDPA pooling), 9E (matched StopMask), then 10 (transfer the best #9 variant to WordPiece).
+**Updated:** 2026-12-24 · **Phase:** architecture screening · **Progress:** 20 of 21 scheduled runs complete (one remains; #9E cancelled).  
+**Next:** #10 — transfer #9A (SDPA joint attention + separate PAD-only MeanMax) to WordPiece.
 
-This is a consolidated, current-state handoff, not a chronological transcript. It replaces the prior accumulated version; the previous detailed revision is retained in Library version history. No new training was performed for this rewrite.
+This is a consolidated, current-state handoff, not a chronological transcript. It is maintained in place; earlier detailed revisions remain in Library version history. Evaluations are drawn from the saved executed notebooks, not new training performed during this handoff update.
 
 ## 1. Research goal and current decisions
 
@@ -15,18 +15,18 @@ Task: Quora Question Pairs binary duplicate-question classification. Screen inde
 |---|---|---:|
 | Overall / best GloVe / best joint attention | #5A | **0.8388** |
 | Cross-attention | #3C | 0.8332 |
-| SDPA and experiment #9 so far | #9A | 0.8330 |
+| SDPA and experiment #9 | #9A | 0.8330 |
 | Separate additive StopMask | #9B | 0.8323 |
 | SDPA cross-attention | #7B | 0.8321 |
 | WordPiece | #4B | 0.8273 |
 
 #6 has the highest AUROC **at the selected F1 checkpoint** (0.9362). Keep #5A as the leading architecture on main; #9A is the leading SDPA baseline. Do not select solely on AUROC or the first few epochs.
 
-The approved remaining schedule supersedes older variant numbering. #9C has already completed and is not to be repeated. #9D has **no StopMask**; #9E adds StopMask only to final pooling. The discarded separate SDPA and single-query global-pool alternatives are not scheduled. Experiment #10 is still undecided until #9D/E are measured. No additional runs, training launches or architecture redesign without agreement.
+Experiment #9 is complete (#9A–D). #9D's joint four-query SDPA pool achieved only 0.8041 validation F1, below #9A (0.8330) and #9C (0.8073). **#9E (the proposed matched StopMask variant) is cancelled by the user, untrained and excluded from the active schedule.** Do not spend further Kaggle quota on global multi-query pooling in this screening phase. This is a budget-based decision, not evidence that StopMask could not improve #9D. The discarded separate SDPA and single-query global-pool alternatives remain unscheduled. #10 is the only remaining experiment; under the agreed highest-#9-F1 selection rule, transfer #9A to WordPiece. No additional runs, training launches or architecture redesign without agreement.
 
 ## 2. Experiment registry (single source of truth)
 
-Best F1, loss at that checkpoint, best/stopping epoch and total parameters. All scores are validation results. A dash means not recorded in the existing handoff; planned rows have no results. Projection is disabled. #6 parameter count is inferred, not printed.
+Best F1, loss at that checkpoint, best/stopping epoch and total parameters. All scores are validation results. A dash means not available in the saved record; the pending row has no results. A cancelled proposal is not counted as a run. Projection is disabled. #6 parameter count is inferred, not printed.
 
 | ID | Tokenizer / embedding | Interaction and pooling | Best val F1 | Loss at best F1 | Best / stopped | Total parameters |
 |---|---|---|---|---|---|---|
@@ -49,13 +49,12 @@ Best F1, loss at that checkpoint, best/stopping epoch and total parameters. All 
 | #9A | Whitespace/GloVe | SDPA joint + separate PAD-only MeanMax | 0.8330 | 0.3365 | 14 / 16 | 15,962,953 |
 | #9B | Whitespace/GloVe | SDPA joint + separate additive StopMask pool | 0.8323 | 0.3543 | 18 / 18 | 13,997,641 |
 | #9C | Whitespace/GloVe | SDPA joint + joint additive StopMask pool | 0.8073 | 0.3841 | 16 / 16 | 11,637,321 |
-| #9D | Whitespace/GloVe | SDPA joint + joint 4-query SDPA; PAD-only | Pending | — | — | 15,180,105 (expected) |
-| #9E | Whitespace/GloVe | SDPA joint + joint 4-query SDPA; StopMask | Pending | — | — | 15,180,105 (expected) |
-| #10 | WordPiece/trainable | Transfer best #9A–E pooling after joint SDPA | Pending | — | — | TBD |
+| #9D | Whitespace/GloVe | SDPA joint + joint 4-query SDPA; PAD-only | 0.8041 (final calibrated) | — | — / 15 | 15,180,105 |
+| #10 | WordPiece/trainable | SDPA joint + separate PAD-only MeanMax (transfer #9A) | Pending | — | — | 16,962,953 (expected) |
 
 ### Supporting metrics
 
-One row per completed experiment. Acc/precision/recall/AUROC/AP refer to the **best-F1 checkpoint**, not the highest value at another epoch. Minimum validation loss and best F1 are separate; parentheses indicate epoch where known. Thresholds are validation-calibrated. Wall time is notebook worker-cell elapsed including setup and finalization, not exact training-only duration or billed Kaggle GPU quota. Dashes are unavailable in the previous consolidated record.
+One row per completed experiment. Acc/precision/recall/AUROC/AP refer to the **best-F1 checkpoint**, not the highest value at another epoch. Minimum validation loss and best F1 are separate; parentheses indicate epoch where known. Thresholds are validation-calibrated. Wall time is notebook worker-cell elapsed including setup and finalization, not exact training-only duration or billed Kaggle GPU quota. Dashes indicate unavailable values. #9D has final calibrated F1/precision/recall, but its best-checkpoint epoch block is incomplete; do not substitute other epochs' metrics.
 
 | ID | Acc | Precision | Recall | AUROC | AP | Min val loss (epoch) | Threshold | Initially trainable | Wall time |
 |---|---|---|---|---|---|---|---|---|---|
@@ -78,17 +77,18 @@ One row per completed experiment. Acc/precision/recall/AUROC/AP refer to the **b
 | #9A | 0.8738 | 0.8145 | 0.8523 | 0.9219 | 0.8761 | 0.3237 (11) | 0.5127607583999634 | 13,962,953 | 77m 57.0s |
 | #9B | 0.8704 | 0.7969 | 0.8710 | 0.9116 | 0.8405 | 0.3316 (13) | 0.2505542039871216 | 11,997,641 | 91m31.4s |
 | #9C | 0.8547 | 0.7911 | 0.8242 | 0.9135 | 0.8515 | 0.3573 (11) | 0.5539116263389587 | 9,637,321 | 82m28.9s |
+| #9D | — | 0.7817 | 0.8279 | — | — | 0.3589 (10; visible minimum) | 0.4790 (rounded final) | 13,180,105 | 81m02.2s |
 
 ### Interpretation — what the screening establishes
 
 - **Independent to cross:** #1 and #2 are independent learned pooling, not token-to-token self-attention. #3C (0.8332) leads the GloVe cross variants. #2 used an older non-packed encoder, so the #1/#2 comparisons against later models are not isolated interaction comparisons.
-- **Direct StopMask comparisons:** #3A→#3B 0.8285→0.8297 (+0.12 pp); #4A→#4B 0.8234→0.8273 (+0.39 pp). Both pairs keep additive pooling and parameter count; #4A uses one GPU and #4B two, so hardware/training strategy confounds that pair. #5A/B, #7A/B, #9A/B change pooling and classifier dimension along with mask; do not call those mask-only tests. #9D/E will directly test StopMask with the same four-query SDPA architecture.
+- **Direct StopMask comparisons:** #3A→#3B 0.8285→0.8297 (+0.12 pp); #4A→#4B 0.8234→0.8273 (+0.39 pp). Both pairs keep additive pooling and parameter count; #4A uses one GPU and #4B two, so hardware/training strategy confounds that pair. #5A/B, #7A/B, #9A/B change pooling and classifier dimension along with mask; do not call those mask-only tests. The planned #9D/#9E mask-only comparison was cancelled after #9D; no direct mask-only evidence for global four-query SDPA pooling.
 - **Joint attention vs cross:** #5A exceeds #3C by 0.56 pp at equal parameter count, with DDP vs single-GPU caveat. #9A exceeds #7A (matched SDPA/MeanMax) by 0.35 pp at equal count and both dual T4. #9B exceeds #7B by 0.02 pp (matched SDPA/additive StopMask)—effectively a tie, not universal superiority.
 - **Bahdanau vs SDPA:** #9A vs #5A loses 0.58 pp but is faster in observed wall time; #9B vs #5B gains 0.36 pp with +788,480 projection parameters. #7A vs #3C loses 0.37 pp but has shorter wall time; single-GPU vs DDP and stopping epoch differ. `need_weights=False` permits optimized SDPA; actual CUDA fused backend, throughput and peak memory are not independently measured. No causal kernel benchmark.
-- **Separate vs joint readout:** #5C loses 2.27 pp vs #5A while removing 4,719,616 parameters (31.10%); #9C loses 2.50 pp vs #9B while removing 2,360,320 parameters (16.86%). #9C is also 0.88 pp below #5C with different attention/pooling/mask. Both global single-vector runs underperform their separate references; explicit question-level evidence and capacity may matter. Pooling, pair-feature removal, capacity and (#9B/C) fallback granularity change together. #9D/E test multiple global summaries, not a pure query-count ablation.
+- **Separate vs joint readout:** #5C loses 2.27 pp vs #5A while removing 4,719,616 parameters (31.10%); #9C loses 2.50 pp vs #9B while removing 2,360,320 parameters (16.86%). #9C is also 0.88 pp below #5C with different attention/pooling/mask. Both global single-vector runs underperform their separate references. #9D's four global SDPA summaries likewise lose 2.89 pp vs #9A, 2.82 pp vs #9B, 0.32 pp vs #9C and 3.47 pp vs #5A. #9D adds 3,542,784 parameters over #9C and is only 782,848 parameters smaller than #9A: restoring capacity with four learned global queries did not recover F1. Explicit question-level readout and comparison features may matter. Pooling, pair-feature removal, capacity, mask and (#9B/C) fallback granularity can change together; #9D is not a pure query-count ablation. The three tested global readouts (#5C/#9C/#9D) are all below the corresponding separate alternatives. Retain the strongest separate readout for #10.
 - **Learned SDPA pool:** #7C has one shared learned query applied separately to each question and StopMask, F1 0.8320. #7B additive StopMask scores 0.8321, saves 1,181,184 parameters and has lower measured wall time; selected for #8. Both beat #7A by observed F1. #7A has stronger selected AUROC/AP and shortest wall time in #7.
 - **WordPiece:** #4B (0.8273) beats #4C by 0.24 pp, #6 by 0.07 pp and #8 by 0.03 pp. #6 improves #4C by 0.17 pp and leads selected AUROC/AP; its export issue is separate from training quality. #8 is effectively tied with #4B by F1 while adding 788,480 parameters. GloVe/WordPiece differences include vocabulary, segmentation, max length, embedding initialization/freeze/dropout; not a tokenization-only ablation.
-- **Efficiency and generalization:** #9B removes 1,965,312 parameters (12.31%) vs #9A with only 0.07 pp F1 loss, but lower precision/AUROC/AP, more epochs and longer end-to-end wall time. #9C saves more weights but does not demonstrate a per-epoch speedup. Late validation loss/AUROC/AP degradation despite increasing train F1 warrants regularization/HPO and repeated seeds. Single-run validation F1 selection and calibration do not establish statistical significance or held-out test quality.
+- **Efficiency and generalization:** #9B removes 1,965,312 parameters (12.31%) vs #9A with only 0.07 pp F1 loss, but lower precision/AUROC/AP, more epochs and longer end-to-end wall time. #9C saves more weights but does not demonstrate a per-epoch speedup. #9D took 81m02.2s for 15 epochs vs #9A's 77m57s for 16; it did not provide a measured wall-time advantage over #9A. Late validation loss/AUROC/AP degradation despite increasing train F1 warrants regularization/HPO and repeated seeds. Single-run validation F1 selection and calibration do not establish statistical significance or held-out test quality.
 
 ### Checkpoint and training-log caveats
 
@@ -106,8 +106,9 @@ One row per completed experiment. Acc/precision/recall/AUROC/AP refer to the **b
 | #9A | 12, 15 | Best epoch 14 train F1 0.9608; peak val AUROC 0.9361, AP 0.8922 (11) |
 | #9B | 11, 14, 16 (visible) | Best epoch 18 train F1 0.9767; peak visible AUROC/AP 0.9333/0.8876 (13); **epoch 17 absent** from saved text, epoch 16 F1 0.8310 without save message. Do not reconstruct missing history. |
 | #9C | 14 | Best epoch 16 train F1 0.9483 / loss 0.2687 vs val F1 0.8073 / loss 0.3841; peak AUROC/AP 0.9175/0.8675 (11). All 16 epoch blocks visible. |
+| #9D | 12, 15 (visible) | Stops at epoch 15, train F1 0.9335 / loss 0.2881 vs val F1 0.8039 / loss 0.3797 (last visible epoch). After reloading the best model, final calibrated F1 0.8041 / precision 0.7817 / recall 0.8279 / threshold 0.4790. Epoch 14 heading/block missing or incomplete (epoch 13 flows into a single metrics block then epoch 15, with no best-save message). Best epoch, loss, accuracy, AUROC, AP not recoverable reliably from this text. Minimum visible loss 0.3589 at 10; actual minimum needs MLflow history. |
 
-Early learning (training / validation F1): #5A epoch 1 0.6692/0.7542, epoch 3 0.7801/0.7946; #9A 0.6743/0.7618, 0.7714/0.7963; #9B 0.6748/0.7444, 0.7629/0.7825; #9C 0.5895/0.6992, 0.7327/0.7434. Early F1 alone is not a selection rule.
+Early learning (training / validation F1): #5A epoch 1 0.6692/0.7542, epoch 3 0.7801/0.7946; #9A 0.6743/0.7618, 0.7714/0.7963; #9B 0.6748/0.7444, 0.7629/0.7825; #9C 0.5895/0.6992, 0.7327/0.7434; #9D 0.5815/0.6918, 0.7235/0.7413. Early F1 alone is not a selection rule.
 
 All saved dual-T4 runs from #4C and later completed training, checkpoint selection and registered-model logging, with #6 ZIP failure recorded separately in Section 6. #4B and later screening runs use native DDP; #3C and #4A are single-GPU references. Do not infer direct CUDA gradient equality, actual CUDA kernel, peak memory, exact throughput or physical ZIP/import checks from displayed progress/export messages.
 
@@ -142,7 +143,7 @@ With projection off:
 | Separate MeanMax | Two 1536d vectors | 6145 |
 | #5C joint MeanMax | One 1536d vector | 1536 |
 | #9C joint additive | One 768d vector | 768 |
-| #9D/E joint four-query SDPA | Four 768d vectors | 3072 |
+| #9D joint four-query SDPA | Four 768d vectors | 3072 |
 
 Separate comparison features are `[v1, v2, abs(v1-v2), v1*v2, cosine_similarity]` concatenated. Joint pooling has no separate v1/v2, so removes the explicit comparison features, not the MLP. MeanMax is parameterless: masked mean with count clamped to 1, feature-wise masked max using dtype min and zero for all-masked rows. Learned additive pooling uses four 192d projected values and learned scores with concatenation/output projection to 768. Optional projection/norm input must match pre-projection dimension; an older dormant #3C optional projection mismatch was fixed in #4C. Global readout without question segment embeddings is expected to be swap invariant in eval mode (up to floating-point rounding); separate ordered features are not guaranteed invariant. Test swap behavior rather than asserting it.
 
@@ -162,62 +163,22 @@ pool_mask = torch.where(
 pooled = self.pooling(hidden, pool_mask)
 ```
 
-- #9B split joint context and applies this to each matching q1/q2; #9C concatenates original IDs and PAD masks and calls `self._pool(joint, joint_mask, joint_tokens)` once. Export exact state including mask buffer. #7C uses this same StopMask with SDPA pooling, not with token cross-attention. #9D omits the lookup entirely; #9E uses it with the same multi-query SDPA pool.
+- #9B split joint context and applies this to each matching q1/q2; #9C concatenates original IDs and PAD masks and calls `self._pool(joint, joint_mask, joint_tokens)` once. Export exact state including mask buffer. #7C uses this same StopMask with SDPA pooling, not with token cross-attention. #9D omits the lookup entirely. The proposed #9E StopMask variant was cancelled without training.
 
-## 4. Remaining experiments — implementation contract
+## 4. Final experiment — implementation contract
 
-### #9D — four-query SDPA global pooling, PAD-only
+### Completed #9D design (archived for reproducibility)
 
-**Base:** genuine executed #9A `02e-lstm-sdpa-jointattn-glove-split-meanmax-train(1).ipynb` (not earlier stale unsuffixed snapshot). More economical than #9C because it already has no NLTK/StopMask lookup, buffer or initialization. Borrow #7C's learned-query MHA pool and #9C's joint-only readout. Preserve #9A model/data/Trainer/DDP, existing migration/ZIP and preview/build_model. Rename copy list, PathConfig, attention identity and Markdown; clear outputs before publishing.
+The executed PAD-only four-query model has identical normalized cell sources to its clean preflight notebook. It was based on genuine #9A, borrowing the learned-query pool from #7C and the global readout from #9C. Both token interaction and pooling use `nn.MultiheadAttention(..., batch_first=True)` with `need_weights=False`. Four independent learned full-dimensional vectors `nn.Parameter(torch.empty(1,4,768))` use Xavier initialization and expand to [B,4,768]; K/V are the combined [B,100,768] contextual sequence. These queries are not the four internal attention heads. `key_padding_mask=~joint_mask` throughout; no StopMask lookup. Joint residual/norm unchanged; optional norm/projection operate per 768d query and projection stays disabled. Pool output [B,4,768] is flattened to [B,3072], with no split or explicit pair features. Classifier 3072 → 1024 → 256 → 1. The notebook preview confirmed logits shape [2], **15,180,105 total / 13,180,105 initially trainable** parameters and all 11 worker checks. The exporter includes TokenConfig, ModelConfig, MultiHeadJointAttention, MultiHeadSDPAPooling, QuoraSiameseClassifier. The underperforming branch is closed for further screening; retain its notebook, artifacts and MLflow history.
 
-- `NUM_HEADS=4` (internal attention heads), `NUM_POOL_QUERIES=4` (independent learned full-dimensional vectors).
-- `POOL_DIM=PROJECT_DIM if ATTENTION_PROJECTION else LSTM_OUT`; `ENC_DIM=NUM_POOL_QUERIES*POOL_DIM`; `INPUT_FC_DIM=ENC_DIM`; remove Siamese comparison config. Projection remains off. Classifier 3072 → 1024 → 256 → 1.
-- Replace `MaskedMeanMaxPool` with:
+### #10 — WordPiece transfer of #9A (pending, only remaining run)
 
-```python
-# worker
-class MultiHeadSDPAPooling(nn.Module):
-    def __init__(self, hidden_dim, num_heads, num_queries, dropout=0.0):
-        super().__init__()
-        self.query = nn.Parameter(torch.empty(1, num_queries, hidden_dim))
-        nn.init.xavier_uniform_(self.query)
-        self.attention = nn.MultiheadAttention(
-            embed_dim=hidden_dim, num_heads=num_heads,
-            dropout=dropout, batch_first=True
-        )
+- Winner of completed #9A–D: #9A (0.8330 validation F1). Use SDPA joint token interaction, residual + joint LayerNorm, **separate PAD-only MeanMax** after splitting, explicit pair features and 6145-wide classifier input. No StopMask, no global pooling, no learned pooling queries.
+- For economical implementation, start from actual executed #6 (WordPiece + additive joint attention + separate MeanMax) if its code is intact, replacing additive joint attention with #9A's SDPA module and related config/exports; use the verified modular #8 WordPiece training/data/launcher as reference. #6's historical packaging issue is independent of model design. Preserve accepted parent migration and #9A ZIP policy.
+- Keep the 30k trained tokenizer, max length 64, trainable 100d embedding from initialization, WordPiece dropout and prepared splits. No GloVe unfreeze/rewrap or embedding-specific optimizer group. Expected total/initially trainable 16,962,953 (calculated; verify preview). Confirm canonical paths, worker checks and source before training.
+- Compare with #4B (WordPiece F1 leader, 0.8273), #6 (same joint separate MeanMax with Bahdanau, 0.8266), #8 (SDPA cross StopMask, 0.8270) and #9A (GloVe SDPA joint MeanMax, 0.8330). #5A remains the overall leader (0.8388). Select by validation F1, supporting metrics and efficiency; later repeat seeds and held-out evaluation. Do not assume the GloVe architecture wins in WordPiece.
 
-    def forward(self, hidden, mask):
-        query = self.query.expand(hidden.size(0), -1, -1)
-        pooled, _ = self.attention(
-            query=query, key=hidden, value=hidden,
-            key_padding_mask=~mask, need_weights=False
-        )
-        return pooled
-```
-
-- Model constructor: `self.pooling=MultiHeadSDPAPooling(config.LSTM_OUT,config.NUM_HEADS,config.NUM_POOL_QUERIES,config.ATTENTION_DROPOUT)`. Attention norm and optional projection take 768 features per query, not 3072 or 1536: `self.attn_norm=nn.LayerNorm(config.LSTM_OUT)`; projection is Identity unless enabled. Apply optional norm then project per query, return `self.proj(pooled).flatten(1)` in `_pool()`.
-- Forward: encode both questions, concatenate contexts and PAD masks; joint SDPA and residual/norm unchanged; remove split and explicit features; `features=self._pool(joint,joint_mask)`; `return self.fc_dims(features).squeeze(-1)`. No stopwords, lookup buffer or mask fallback needed for PAD-only nonempty inputs.
-- Queries [1,4,768] expand to [B,4,768]; keys/values [B,100,768]; output [B,4,768] → [B,3072]. These query vectors are distinct from the MHA's four internal heads, learned by backprop and shared across all pairs. There is no guaranteed semantic role per query.
-- Expected total **15,180,105**, initially trainable **13,180,105**. Count is calculated, not yet verified by preview. This includes MHA weight/bias matrix, 4 learned queries, per-query 768 norm, unchanged hidden classifier layers.
-
-Exporter classes: TokenConfig, ModelConfig, MultiHeadJointAttention, MultiHeadSDPAPooling, QuoraSiameseClassifier. Replace old MeanMax class/check. Start from #9A's nine launcher checks (Section 5), adding `"Learnable pooling query": "self.query = nn.Parameter("` and `"Joint pooling": "features = self._pool(joint, joint_mask)"` (match actual whitespace) for eleven total. No StopMask checks.
-
-### #9E — identical #9D plus pooling StopMask
-
-Base the new notebook on the actual completed #9D. Retain everything trainable, including the same number of queries, shape, pooling class, 768-wide optional norm/projection and 3072 classifier input. Train a new run from the same initialization procedure/seed, **not** from #9D's trained weights. Introduce only the Whitespace masking approach in Section 3: NLTK, mask builder and buffer, parent preview and worker model mask construction, concatenated q1/q2 token IDs and `_pool(joint,joint_mask,joint_tokens)` with whole-pair fallback. Project/flatten exactly as in #9D. Neither joint attention nor encoder uses StopMask. Add StopMask buffer/fallback worker checks, adapt joint-pool substring. Same expected parameter count as #9D; buffer is not trainable. Match vocabulary, splits, seed, architecture and hyperparameters. Compare both masking variants on F1, accuracy, precision, recall, AUROC, AP, loss/threshold, wall time and MLflow efficiency logs.
-
-### #10 — WordPiece transfer
-
-After both new runs, select highest observed #9 F1 considering efficiency and stability, transfer that pooling/interaction design to the existing WordPiece pipeline (latest #8/#6 reference according to selected variant). Preserve 30k trained tokenizer, max length 64, trainable 100d embedding from initialization, dropout and prepared splits. If StopMask wins, use WordPiece original-span position masks, not a GloVe vocabulary mask. No GloVe unfreeze/rewrap or embedding-specific optimizer group. #4B is still the WordPiece F1 baseline. Do not assume the GloVe winner is optimal for WordPiece, or relabel #10 as completed.
-
-### New canonical paths and identities
-
-| Variant | Notebook basename | Artifact directory (under artifacts/) | ATTENTION_TYPE |
-|---|---|---|---|
-| #9D | `02e-lstm-sdpa-jointattn-glove-jointpool-sdpa-multiquery-train.ipynb` | `lstm_sdpa_jointattn_glove_jointpool_sdpa_multiquery` | `MultiHead-SDPA-Joint-JointPool-SDPA-MultiQuery` |
-| #9E | `02e-lstm-sdpa-jointattn-glove-jointpool-sdpa-multiquery-stopmask-train.ipynb` | `lstm_sdpa_jointattn_glove_jointpool_sdpa_multiquery_stopmask` | `MultiHead-SDPA-Joint-JointPool-SDPA-MultiQuery-StopMask` |
-
-For each set the dynamic MODEL_SCRIPT suffix from the canonical name registry (Section 7) using `f"{NOTEBOOK_PATH.stem.split('-')[0]}"` and distinct suffix. MODEL_TYPE remains LSTM_attention, tokenizer Whitespace, shared MLflow experiment Quora-Question-Pairs/LSTM_attention.
+No #9E build instructions or filenames remain in the active implementation plan. Canonical #9D notebook and architecture script are retained in Section 7 for reproducibility. Define #10's exact filename/artifact identity when preparing the notebook.
 
 ## 5. Reusable training and execution workflow
 
@@ -257,7 +218,7 @@ WordPiece #4B original main is monolithic; use the approved modular #4C/#8 patte
 | build_launch_command | Choose replicas and command |
 | run_worker | Subprocess stdout/progress and propagate nonzero exit |
 
-Rank 0 Trainer `_progress()` emits `@@QQP_PROGRESS@@` + JSON start/update/end, throttled (0.1s) and final batch; parent uses tqdm.notebook widgets. Keep ipywidgets and OMP_NUM_THREADS=1 default if unset. Do not create worker-side widgets or redesign protocol. Use 9A's worker checks: `def _progress(`, `device_id=cls.DEVICE`, `@@QQP_PROGRESS@@`, `class MultiHeadJointAttention(`, `need_weights=False`, pool class name, `def initialize_training(`, `def _unfreeze_embedding(`, `self.model = wrap_model_for_ddp(`. For StopMask check buffer registration substring `'"pooling_keep_mask",'` (multiline safe) and `pool_mask.any(dim=1, keepdim=True)`. Add joint pooling/learnable query checks for new architecture. Checks are source pattern validation, not functional or source-identity proof.
+Rank 0 Trainer `_progress()` emits `@@QQP_PROGRESS@@` + JSON start/update/end, throttled (0.1s) and final batch; parent uses tqdm.notebook widgets. Keep ipywidgets and OMP_NUM_THREADS=1 default if unset. Do not create worker-side widgets or redesign protocol. For GloVe references use #9A's worker checks: `def _progress(`, `device_id=cls.DEVICE`, `@@QQP_PROGRESS@@`, `class MultiHeadJointAttention(`, `need_weights=False`, pool class name, `def initialize_training(`, `def _unfreeze_embedding(`, `self.model = wrap_model_for_ddp(`. For StopMask check buffer registration substring `'"pooling_keep_mask",'` (multiline safe) and `pool_mask.any(dim=1, keepdim=True)`. For #10 use WordPiece-relevant checks (joint SDPA, MaskedMeanMaxPool, modular main, NCCL and graphical progress); omit GloVe-only embedding-unfreeze and DDP-rewrap checks, StopMask and global-query checks. #9D's completed worker used joint pooling/learnable query checks. Checks are source pattern validation, not functional or source-identity proof.
 
 ## 6. Kaggle assets, MLflow and delivery
 
@@ -296,11 +257,11 @@ All MLflow files retained, duplicate local state_dict.pth omitted only in packag
 
 #6 training/registration succeeded; export failed with PATH_MAP_FILE NameError. Parent migration cell 47 had no execution count, worker launch cell 54 ran, final cell 56 failed. Existing working DB reused; actual experiment/run URIs remained Windows, not Kaggle. Do not assume configured MLFLOW_DIR proves actual artifact location. Recovery: preserve session/files, inspect actual DB URIs, resolve local paths and verify run, registered model, checkpoint and architecture; if URI already Windows no Kaggle rewrite is needed. SQLite backup and package existing physical files preserving relative paths; validate ZIP and DB before import. Recovery/import unverified; do not rerun training solely to fix export if files exist.
 
-#4C, #5A/B/C, #7A/B/C, #8 and #9A/B/C saved outputs report successful registration and ZIP export (including restoration). #7A/B/C/#8/#9A/B/C restored 1 run URI, 1 logged-model location, 0 model-version source URIs and 1 storage location. No independent physical ZIP/download/Windows import/model reload verification; #6 recovery may still be missing from latest imported DB. #9B epoch 17 text missing, not a missing-training claim; consult run history. The user rejected a separate migration guard after #6; keep only the original migration cell.
+#4C, #5A/B/C, #7A/B/C, #8 and #9A/B/C/D saved outputs report successful registration and ZIP export (including restoration). #7A/B/C/#8/#9A/B/C/D restored 1 run URI, 1 logged-model location, 0 model-version source URIs and 1 storage location. No independent physical ZIP/download/Windows import/model reload verification; #6 recovery may still be missing from latest imported DB. #9B epoch 17 and #9D epoch 14 text missing/incomplete, not a missing-training claim; consult run history. The user rejected a separate migration guard after #6; keep only the original migration cell.
 
 ## 7. Source and filename registry
 
-Executed snapshots identify observed results. Canonical clean notebook names below are the ones copied from assets; do not use parenthetical/local snapshot suffixes in PathConfig. Save source and executed outputs separately. Existing registered model versions reported as 1 in #4C and #5A–#9C; run IDs are enough to find metrics in MLflow. Dates are UTC in prior notes.
+Executed snapshots identify observed results. Canonical clean notebook names below are the ones copied from assets; do not use parenthetical/local snapshot suffixes in PathConfig. Save source and executed outputs separately. Existing registered model versions reported as 1 in #4C and #5A–#9D; run IDs are enough to find metrics in MLflow. Dates are UTC in prior notes.
 
 | ID | Executed source / run label | MLflow run ID | Date / note |
 |---|---|---|---|
@@ -323,8 +284,9 @@ Executed snapshots identify observed results. Canonical clean notebook names bel
 | #9A | `02e-lstm-sdpa-jointattn-glove-split-meanmax-train(1).ipynb` | `3603147e8b2b4160a52c61caff05bbb2` | Dec 21 |
 | #9B | `02e-lstm-sdpa-jointattn-glove-split-stopmask-train(1).ipynb` | `a8bcf66ff9c947dfb1915289ff4307ae` | Dec 23 |
 | #9C | `02e-lstm-sdpa-jointattn-glove-jointpool-stopmask.ipynb` | `53acb93f8c5b49ca9ea7b9dfab186171` | Dec 24 |
+| #9D | `02e-lstm-sdpa-jointattn-glove-jointpool-sdpa-multi.ipynb` | `c472ab3493e54c3fbfe12dc06646bfc4` | Dec 24; executed sources match preflight |
 
-Latest Library source IDs for precise retrieval: #9A `libfile_595373cf6c948191b794d04d45a7f02c`; #9B `libfile_9491b8a250bc819197d93044ad4f8f5f`; #9C `libfile_ef6bed0d6f448191b402a81a352962d6`; #9C clean preflight `libfile_100cb90bd49c8191bf09da5dc9f225d6`. Earlier #5A/#9A unsuffixed uploads contained stale outputs; #9B/C clean preflight notebooks are not additional results. #3C source (6) used as #5A implementation base; reported metrics from genuine (4) snapshot.
+Latest Library source IDs for precise retrieval: #9A `libfile_595373cf6c948191b794d04d45a7f02c`; #9B `libfile_9491b8a250bc819197d93044ad4f8f5f`; #9C `libfile_ef6bed0d6f448191b402a81a352962d6`; #9C clean preflight `libfile_100cb90bd49c8191bf09da5dc9f225d6`; #9D executed `libfile_f685b3ffeb248191a54ab8f0bc61432e`, clean preflight `libfile_f0fda7d7e7108191bcb9a82db20c8251`. Earlier #5A/#9A unsuffixed uploads contained stale outputs; #9B/C/D clean preflight notebooks are not additional results. #9D notebook metadata says not_trained, but genuine saved worker, registration and export outputs establish completion; metadata is stale. #3C source (6) used as #5A implementation base; reported metrics from genuine (4) snapshot.
 
 ### Canonical notebook and architecture names
 
@@ -350,8 +312,7 @@ Latest Library source IDs for precise retrieval: #9A `libfile_595373cf6c948191b7
 | #9B | `02e-lstm-sdpa-jointattn-glove-split-stopmask-train.ipynb` | `02e_glove_joint_split_stopmask_model_architecture.py` |
 | #9C | `02e-lstm-sdpa-jointattn-glove-jointpool-stopmask-train.ipynb` | `02e_glove_joint_jointpool_stopmask_model_architecture.py` |
 | #9D | `02e-lstm-sdpa-jointattn-glove-jointpool-sdpa-multiquery-train.ipynb` | `02e_glove_joint_jointpool_sdpa_multiquery_model_architecture.py` |
-| #9E | `02e-lstm-sdpa-jointattn-glove-jointpool-sdpa-multiquery-stopmask-train.ipynb` | `02e_glove_joint_jointpool_sdpa_multiquery_stopmask_model_architecture.py` |
-| #10 | Decide after #9A–E | Decide after #9A–E |
+| #10 | Define when preparing #9A WordPiece transfer | Define when preparing #10 |
 
 Use existing branch-local names; avoid collisions when extracting GloVe and WordPiece scripts to a common directory. New script paths use prefix from `NOTEBOOK_PATH.stem.split('-')[0]` plus distinct suffix. For WordPiece model directories historically `artifacts/models/lstm_...`, for GloVe `artifacts/lstm_...`. Keep shared experiment identity.
 
@@ -371,6 +332,7 @@ Use existing branch-local names; avoid collisions when extracting GloVe and Word
 | #9A | `LSTM_attention-MultiHead-SDPA-Joint-Split-Pool-MeanMax-Whitespace-v1` |
 | #9B | `LSTM_attention-MultiHead-SDPA-Joint-Split-Pool-StopMask-Whitespace-v1` |
 | #9C | `LSTM_attention-MultiHead-SDPA-Joint-JointPool-StopMask-Whitespace-v1` |
+| #9D | `LSTM_attention-MultiHead-SDPA-Joint-JointPool-SDPA-MultiQuery-Whitespace-v1` |
 
 ## 8. Lessons, Git and next-run checklist
 
@@ -379,7 +341,7 @@ Use existing branch-local names; avoid collisions when extracting GloVe and Word
 - **GloVe lookup bug in early research:** historical cross/self+cross/ESIM variants checked string words in integer→word idx2word rather than word→ID vocabs; no pretrained vectors loaded, random embeddings initially frozen. Corrected independent v9/v10 0.81552/0.82616 using 93.02% actual vectors; #3A/B/C corrected. Historical bugged runs kept for provenance only.
 - **All-masked safety:** finite mask fill alone yields uniform softmax with no valid keys; -inf can give NaN, -1e10 unsafe for float16. Ensure nonempty lengths; pad query outputs zero; StopMask fallback. Packed BiLSTM avoids padding contaminating recurrent states. Earlier config strings sometimes disagreed with actual forward; inspect actual execution.
 - **#5A worker marker:** missing # worker on MaskedMeanMaxPool corrected; generate worker from exact attached source. #5B multiline register_buffer pattern false-negative fixed by checking `'"pooling_keep_mask",'`. #7B missing worker class/syntax issues corrected in executed notebook; stale asset mismatch was suspected, not proven.
-- **#7C initialization error:** nn.Parameter before nn.Module.__init__ caused both DDP ranks to abort before training. Always call super().__init__ first. The completed one-query SDPA pool works; use it for #9D.
+- **#7C initialization error:** nn.Parameter before nn.Module.__init__ caused both DDP ranks to abort before training. Always call super().__init__ first. The completed one-query SDPA pool works; reused with four queries for #9D, which also completed.
 - **#4B/C source/logging:** previous duplicate progress/terminal tqdm/NCCL issues consistent with stale generated worker; exact source and parent widgets resolved. #4C moved to modular helpers; #8 uses this refactor while retaining #4B StopMask. Check generated script compilation and required class definitions before using quota.
 - **#6 path-map and DB/schema**: follow Section 6. Do not claim recovery without checking files. Preserve prior metrics/artifacts; old history serialization stored object descriptions rather than actual history, now fixed.
 
@@ -389,12 +351,12 @@ User cherry-picked #5A commit `65c2053` from experiment/lstm-attention-whitespac
 
 After #10, select finalists by validation F1 with supporting metrics, fair same-budget HPO/repeats (e.g. 3–5 seeds if affordable), held-out test and error analysis before moving to ESIM or scratch BERT-style encoder/pretrained BERT. Optional future research (not scheduled): independent token-to-token self-attention, self+cross, one-direction cross, stopwords in attention K/V, mean-only pool, scratch word-level embeddings, joint input before BiLSTM, deeper attention, CNN/freeze changes. Historical ESIM was ESIM-inspired, not exact-paper reproduction, and inherited GloVe bug. Resumable training and Accelerate migration deferred.
 
-### Before each remaining run
+### Before the remaining run (#10)
 
 - [ ] Use actual relevant executed base; apply only approved changes and first Markdown introduction.
 - [ ] Confirm canonical copied notebook, current attached DB and dataset, source and export names, family split/vocab, package versions, masks/shape/freeze, rank invariance, no stale outputs.
 - [ ] Preview model and parameter counts, run finite forward/backward, unequal nonempty padded lengths, all-stopword fallback for masked variant; check exported class import/state-dict and worker compile.
-- [ ] Execute existing URI migration, then launcher. No additional migration guard. Verify rank-0 logs, epoch-4 unfreeze for GloVe and all worker source checks. Save genuine executed notebook.
+- [ ] Execute existing URI migration, then launcher. No additional migration guard. Verify rank-0 logs and WordPiece-relevant worker source checks; embedding must be trainable from epoch 1 in #10. Save genuine executed notebook.
 - [ ] Inspect best-F1 and minimum-loss epochs, supporting metrics and wall time; archive consistently. Keep local checkpoint, omit duplicate only from ZIP. Verify physical export/local DB before relying on it.
 - [ ] Update existing registry row and supporting/provenance tables, revise conclusions and roadmap in place, **do not append another duplicate experiment section**. Preserve detailed raw logs in original notebooks/MLflow. Pending results stay pending.
 
